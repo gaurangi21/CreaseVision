@@ -192,6 +192,6 @@ The test suite uses the trained model, evaluation report, and demo collage, so p
 
 ## Data and model credits
 
-The selected player images come from the [Indian Cricketers Dataset](https://www.kaggle.com/datasets/aviratgupta/indian-cricketers-dataset) by Avirat Gupta. The project records the dataset as CC0. Review the dataset page and image rights before redistribution.
+**Dataset source:** Kaggle's [Indian Cricketers Dataset](https://www.kaggle.com/datasets/aviratgupta/indian-cricketers-dataset), published by Avirat Gupta. The project records the dataset as CC0. Review the dataset page and image rights before redistributing any photos.
 
-The YuNet face detection model and SFace face recognition model come from [OpenCV Zoo](https://github.com/opencv/opencv_zoo). Their license notices are included with the model files in models/vision.
+**Computer vision models:** The YuNet face detection model and SFace face recognition model come from [OpenCV Zoo](https://github.com/opencv/opencv_zoo). Their license notices are included with the model files in models/vision.
