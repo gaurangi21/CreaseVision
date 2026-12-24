@@ -1,102 +1,97 @@
-# Indian Cricket Team Member Face Identification
+# CreaseVision
 
-**CreaseVision** is a local computer vision dashboard that identifies a selected set of Indian cricket players from individual portraits and team photographs.
+**CreaseVision** is a computer vision project that identifies selected Indian cricket players in portrait and group photos. Its Streamlit dashboard can analyze one face or scan a team image for several faces at once.
 
-## What is included
+## Features
 
-- Single-portrait identification with the top three model scores
-- Team photo scanning for up to 20 faces, with numbered boxes, per-face suggestions and a downloadable annotated image
-- A four-player demo collage for trying the team scanner
-- Face detection and alignment using OpenCV YuNet
-- Pretrained SFace facial embeddings and a trained linear SVM classifier
-- A similarity threshold that flags weak matches for review
-- A player image library and a holdout evaluation report
-- Ten selected player classes after local training
+- Identify a player from a single portrait and show the top three suggestions.
+- Detect and number faces in group photos, up to 20, then show a player suggestion for each face.
+- Download a copy of the team photo with detected face boxes.
+- Flag low similarity matches for human review.
+- Browse the player image library and model evaluation report.
+- Try the team scanner with a four-player demo image.
 
-## Run on macOS
+The current classifier covers Hardik Pandya, Jasprit Bumrah, KL Rahul, MS Dhoni, Ravindra Jadeja, Rishabh Pant, Rohit Sharma, Shubman Gill, Smriti Mandhana and Virat Kohli.
 
-Open Terminal in this folder and run each command separately.
+## How it works
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-python -m streamlit run app.py
-```
+1. OpenCV YuNet detects faces in the image.
+2. OpenCV SFace aligns each face and converts it into a numeric feature vector called an embedding.
+3. A trained linear Support Vector Machine (SVM) compares the embedding against the selected players.
+4. CreaseVision displays the leading suggestions and checks the best match against a similarity threshold.
 
-Complete the dataset setup below before starting the app. Open the local URL printed by Streamlit, usually http://localhost:8501. If the port is busy, use
+SVM scores and similarity values are model signals. They are not calibrated probabilities or guarantees of identity. CreaseVision is an educational demonstration and should not be the sole basis for identifying a person.
 
-```bash
-python -m streamlit run app.py --server.port 8502
-```
+## Run on macOS after preparing the assets
 
-Python 3.11–3.13 is recommended. The bundled model was trained using scikit-learn 1.8.0. The first dependency installation requires internet access. Model files are bundled for local inference.
+Use Python 3.11 to 3.13. Open Terminal in this project folder and run:
 
-## Try it
+    python3 -m venv .venv
+    source .venv/bin/activate
+    python -m pip install --upgrade pip
+    python -m pip install -r requirements.txt
+    python -m streamlit run app.py
 
-1. Choose **Player identification**.
-2. Upload a JPG, PNG or WebP with one clear face, or choose **Held-out example**.
-3. Select **Identify player** to see the predicted name, aligned face, top model scores and similarity.
-4. Choose **Team photo scan** to upload a group photo or scan the demo collage.
-5. Open **Player library** to browse the selected images or **Model report** to inspect evaluation results.
+Open the local address shown in Terminal, usually http://localhost:8501. If that port is busy, run:
 
-## Data and training
+    python -m streamlit run app.py --server.port 8502
 
-Source data is the [Indian Cricketers Dataset on Kaggle](https://www.kaggle.com/datasets/aviratgupta/indian-cricketers-dataset) by Avirat Gupta. Kaggle lists the dataset as CC0. Check image rights before redistributing or publishing photos.
+## Prepare a GitHub source checkout
 
-This repository excludes the player photographs and trained classifier. Download the Kaggle ZIP and run the setup commands below to generate local assets. The project uses a subset of 245 source images across ten players. Images without exactly one detected face and exact duplicates are skipped. The training script groups visually similar images within each player using perceptual hashes before splitting. This reduces some duplicate leakage, but cannot rule it out.
+The public repository includes the YuNet and SFace model files, but not the Kaggle player photos or trained player classifier. Download and prepare the player data first:
 
-To retrain with the included images
+1. Download the [Indian Cricketers Dataset from Kaggle](https://www.kaggle.com/datasets/aviratgupta/indian-cricketers-dataset) and note the ZIP file path.
+2. Create and activate the virtual environment, then install the requirements using the commands above.
+3. From this project folder, extract the selected images, train the classifier and create the demo collage. The model download command checks that both OpenCV models are present:
 
-```bash
-python train.py
-python -m unittest discover -s tests
-```
+    python tools/download_models.py
+    python tools/extract_subset.py "/path/to/indian-cricketers-dataset.zip"
+    python train.py
+    python tools/make_demo.py
+    python -m streamlit run app.py
 
-To recreate the subset from the original archive
+Replace the ZIP path with the location of your downloaded archive. Downloads require internet access and disk space. The generated model and player assets must be present locally before the app can run.
 
-```bash
-python tools/extract_subset.py /path/to/archive.zip
-```
+## Try the dashboard
 
-## Results and limitations
+1. Choose **Player identification** and upload a JPG, PNG or WebP with one clear face. Select **Identify player**.
+2. Choose **Team photo scan** to upload a group photo or use the demo collage.
+3. Review the numbered faces, suggested players and similarity values. Download the annotated image if useful.
+4. Open **Player library** to browse sample photos or **Model report** to view evaluation details.
 
-See `reports/evaluation.json` for the actual split, confusion matrix and per-player metrics. The evaluation contains only known players and a small curated sample. High holdout accuracy may reflect similar source photographs and does not establish accuracy on new photos. The similarity floor of 0.45 is a heuristic, and the SVM scores are not guarantees. Unfamiliar faces may still be misidentified. Use the app for educational demonstrations with permission.
+## Training data and evaluation
 
-## Model credits
+The image subset is based on the [Indian Cricketers Dataset](https://www.kaggle.com/datasets/aviratgupta/indian-cricketers-dataset) by Avirat Gupta. The project documentation lists the source dataset as CC0. Check its terms and image rights before redistributing photos.
 
-The pretrained [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) and [SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) ONNX models come from OpenCV Zoo. Their MIT and Apache 2.0 licenses are included in `models/vision`.
+The local sample uses 245 source images across ten players. Training skips images without exactly one detected face and exact duplicates. The training script groups visually similar images using perceptual hashes before its holdout split. This reduces some duplicate leakage, but cannot rule it out.
 
-## Files
+Training generates the evaluation report at reports/evaluation.json. The current local run reports 100% accuracy on 58 holdout images from the known players. This small, curated result does not measure performance on new photos or people outside the ten classes. Similar source images can inflate the result, and the similarity threshold is a heuristic. An unfamiliar face may still be assigned a known player's name.
 
-```
-app.py                 Streamlit dashboard
-train.py               Training and grouped evaluation
-src/faces.py           Detection and embedding extraction
-src/predict.py         Classification, team scanning and image annotation
-data/players/          Selected player images
-models/vision/         Pretrained OpenCV models and licenses
-models/player_model.joblib
-reports/evaluation.json
-tools/extract_subset.py
-examples/team_demo.png  Four-portrait demo collage
-tests/test_project.py
-```
+To retrain after preparing the local models and data:
 
-## Setup from a source-only GitHub checkout
+    python train.py
+    python -m unittest discover -s tests -v
 
-If the repository does not include the trained assets, first download the
-[Indian Cricketers Dataset](https://www.kaggle.com/datasets/aviratgupta/indian-cricketers-dataset)
-from Kaggle. After installing the requirements in the virtual environment, run
+## Technologies
 
-```bash
-python tools/download_models.py
-python tools/extract_subset.py /path/to/archive.zip
-python train.py
-python tools/make_demo.py
-python -m streamlit run app.py
-```
+- Python and Streamlit for the application
+- OpenCV YuNet for face detection
+- OpenCV SFace for face alignment and embeddings
+- scikit-learn SVM for player classification
+- Pillow, NumPy and Joblib for image handling and model storage
 
-Replace `/path/to/archive.zip` with the location of your downloaded ZIP.
-The player images and trained face embeddings are generated locally.
+The pretrained YuNet and SFace ONNX models come from [OpenCV Zoo](https://github.com/opencv/opencv_zoo). Their license files are included under models/vision.
+
+## Project structure
+
+    app.py                   Streamlit dashboard
+    train.py                 SVM training and holdout evaluation
+    src/faces.py             YuNet detection and SFace feature extraction
+    src/predict.py           Player ranking and team-photo annotation
+    data/players/            Local player image subset
+    models/vision/           YuNet and SFace ONNX models
+    models/player_model.joblib
+    reports/evaluation.json  Saved evaluation results
+    tools/                   Model download and data preparation scripts
+    examples/team_demo.png   Generated four-player demo collage
+    tests/                   Project tests
