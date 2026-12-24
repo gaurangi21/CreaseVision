@@ -67,6 +67,7 @@ The dashboard runs the image processing and classification in the Python process
 | Joblib | Saves and loads the trained SVM and reference features |
 | JSON | Stores evaluation results and model report data |
 | perceptual hash (pHash) | Groups visually similar images before holdout splitting |
+| Kaggle | Source of the Indian Cricketers Dataset used for the selected player images |
 
 The project uses YuNet and SFace ONNX models from OpenCV Zoo. It uses a linear support vector classifier with probability estimates. The reported SVM scores are not calibrated confidence values.
 
