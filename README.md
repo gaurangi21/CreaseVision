@@ -16,7 +16,7 @@ CreaseVision is an educational computer vision application for identifying a lim
 - [Use the dashboard](#use-the-dashboard)
 - [Training and evaluation](#training-and-evaluation)
 - [Project structure](#project-structure)
-- [Limitations](#limitations)
+- [Advantages](#advantages)
 - [Data and model credits](#data-and-model-credits)
 
 ## Project overview
@@ -178,14 +178,16 @@ The test suite uses the trained model, evaluation report, and demo collage, so p
     ui/theme.css                   Dashboard visual styling
     requirements.txt               Python dependencies
 
-## Limitations
+## Advantages
 
-- Recognition is limited to the ten trained player classes. The app does not have an unknown-person classifier.
-- Face detection and matching can be affected by image quality, face angle, expression, occlusion, age, lighting, and image compression.
-- SVM model scores and the 0.45 similarity threshold should not be interpreted as proof of identity.
-- The team scanner processes up to 20 faces. When more are detected, it shows the first 20 in left-to-right order.
-- The evaluation is small and contains known players only. Performance on people outside the training classes has not been measured.
-- The included images and model are for an educational demonstration. Confirm permission and applicable image rights before sharing or using photos.
+- **Faster image review:** analyzes a portrait or group photo and presents ranked player suggestions to help users review images more quickly.
+- **Multiple face support:** detects and numbers several faces in one team photo, with a separate result for each face.
+- **Clear visual results:** shows aligned face crops, similarity values, and an annotated group image so each suggestion is easy to locate and review.
+- **Useful review signals:** provides top three model scores and flags matches below the configured similarity threshold for closer attention.
+- **Local processing option:** when run on the user's own computer, face detection and matching run locally without a hosted face recognition API.
+- **Readable evaluation:** includes per-player metrics and a confusion matrix to help users inspect model performance on the available holdout set.
+- **Modular, reproducible workflow:** separates the dashboard, image processing, prediction, and training code, with scripts for preparing data and retraining.
+- **Interactive learning experience:** combines an accessible Streamlit interface with a demo collage, player gallery, and model report.
 
 ## Data and model credits
 
