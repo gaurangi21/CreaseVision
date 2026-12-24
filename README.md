@@ -1,97 +1,194 @@
 # CreaseVision
 
-**CreaseVision** is a computer vision project that identifies selected Indian cricket players in portrait and group photos. Its Streamlit dashboard can analyze one face or scan a team image for several faces at once.
+## Indian Cricket Player Face Identification
+
+CreaseVision is an educational computer vision application for identifying a limited set of Indian cricketers from photos. It provides a Streamlit dashboard for single portraits and group photos. The project combines face detection, face alignment, facial feature embeddings, and a supervised classifier.
+
+> CreaseVision suggests which of its ten known players most resembles a detected face. It does not verify a person's identity. Use photos only with permission and treat every result as something to review.
+
+## Contents
+
+- [Project overview](#project-overview)
+- [Features](#features)
+- [Technologies](#technologies)
+- [How the system works](#how-the-system-works)
+- [Prepare and run](#prepare-and-run)
+- [Use the dashboard](#use-the-dashboard)
+- [Training and evaluation](#training-and-evaluation)
+- [Project structure](#project-structure)
+- [Limitations](#limitations)
+- [Data and model credits](#data-and-model-credits)
+
+## Project overview
+
+**Project title:** Indian Cricket Team Member Face Identification
+
+**Project name:** CreaseVision
+
+**Domain:** Artificial Intelligence and Machine Learning (AIML), computer vision
+
+**Problem addressed:** Reviewing photos manually to identify known players can take time, especially when a group image contains several faces. This project demonstrates a workflow that detects faces in a picture and ranks them against a small, trained set of player classes.
+
+**Scope:** The current model recognizes only ten classes: Hardik Pandya, Jasprit Bumrah, KL Rahul, MS Dhoni, Ravindra Jadeja, Rishabh Pant, Rohit Sharma, Shubman Gill, Smriti Mandhana, and Virat Kohli. It does not discover or identify arbitrary people.
 
 ## Features
 
-- Identify a player from a single portrait and show the top three suggestions.
-- Detect and number faces in group photos, up to 20, then show a player suggestion for each face.
-- Download a copy of the team photo with detected face boxes.
-- Flag low similarity matches for human review.
-- Browse the player image library and model evaluation report.
-- Try the team scanner with a four-player demo image.
+### Player identification
 
-The current classifier covers Hardik Pandya, Jasprit Bumrah, KL Rahul, MS Dhoni, Ravindra Jadeja, Rishabh Pant, Rohit Sharma, Shubman Gill, Smriti Mandhana and Virat Kohli.
+Upload a JPG, JPEG, PNG, or WebP portrait. The app requires exactly one detectable face, aligns it, and shows the top three player suggestions. It displays the SVM model scores and the closest reference embedding similarity. A low similarity result is flagged for review.
 
-## How it works
+### Team photo scan
 
-1. OpenCV YuNet detects faces in the image.
-2. OpenCV SFace aligns each face and converts it into a numeric feature vector called an embedding.
-3. A trained linear Support Vector Machine (SVM) compares the embedding against the selected players.
-4. CreaseVision displays the leading suggestions and checks the best match against a similarity threshold.
+Upload a group photo or choose the included four-portrait demo collage. The app detects faces, orders them from left to right, and processes up to 20. It displays numbered boxes on the image and a separate card for each face with its aligned crop, suggested player, similarity, and top model score. The annotated image can be downloaded as a PNG.
 
-SVM scores and similarity values are model signals. They are not calibrated probabilities or guarantees of identity. CreaseVision is an educational demonstration and should not be the sole basis for identifying a person.
+### Player library
 
-## Run on macOS after preparing the assets
+Browse the local reference photos for each supported player. The gallery reflects the selected image set available on the computer running the app.
 
-Use Python 3.11 to 3.13. Open Terminal in this project folder and run:
+### Model report
+
+View the saved holdout accuracy, training and test counts, per-player precision, recall, F1 score, and confusion matrix. The report is produced when the model is trained.
+
+### Local inference
+
+The dashboard runs the image processing and classification in the Python process hosting the app. It does not call a hosted face recognition API. If the app is deployed to a remote server, uploaded images are processed on that server.
+
+## Technologies
+
+| Technology | Role in CreaseVision |
+| --- | --- |
+| Python | Application logic, data preparation, training, and inference |
+| Streamlit | Browser-based dashboard and image upload interface |
+| OpenCV YuNet | Finds face locations and facial landmarks in an image |
+| OpenCV SFace | Aligns a detected face and extracts its feature embedding |
+| NumPy | Stores and compares numeric embeddings |
+| scikit-learn SVM | Trains a linear classifier across the known player classes |
+| Pillow | Opens, normalizes, crops, annotates, and exports images |
+| Joblib | Saves and loads the trained SVM and reference features |
+| JSON | Stores evaluation results and model report data |
+| perceptual hash (pHash) | Groups visually similar images before holdout splitting |
+
+The project uses YuNet and SFace ONNX models from OpenCV Zoo. It uses a linear support vector classifier with probability estimates. The reported SVM scores are not calibrated confidence values.
+
+## How the system works
+
+### Inference for one portrait
+
+1. The recruiter or user uploads a photo in the Streamlit interface.
+2. Pillow opens the image and applies its EXIF orientation.
+3. YuNet searches for a face. CreaseVision asks for a clearer photo if none is detected, and directs multi-face photos to the team scanner.
+4. SFace aligns and crops the face using detected landmarks, then extracts a 128-value facial feature vector. The vector is L2-normalized.
+5. The SVM estimates scores for the ten known classes and returns the three highest-ranked suggestions.
+6. CreaseVision compares the input embedding with training reference embeddings for the leading class. This dot product is cosine similarity because the embeddings are normalized.
+7. If the best reference similarity is below 0.45, the app marks the result uncertain. This threshold is a hand-selected review heuristic.
+
+### Inference for a team photo
+
+1. YuNet detects faces across the group image.
+2. The app sorts detections from left to right and processes at most 20 faces.
+3. Each face goes through the same alignment, embedding, ranking, and similarity steps as a portrait.
+4. The app draws a numbered rectangle around each processed face. Green indicates the similarity passed the review threshold, while amber indicates an uncertain result.
+5. The face cards connect each number to its suggested player. The annotated image can be saved locally.
+
+### Training pipeline
+
+1. The extraction tool selects folders for the ten supported players from the Kaggle archive.
+2. Training scans image files, removes exact duplicates by SHA-256, and uses YuNet and SFace to extract an embedding for each image containing exactly one detectable face.
+3. A perceptual hash groups visually similar images within each player. Images in the same group are kept together in the split, reducing the chance that nearly identical photos appear in both training and holdout sets.
+4. The script reserves roughly one quarter of each player's images as a holdout, with a fixed random seed of 42.
+5. A linear SVM (C=10) trains on the remaining embeddings. The holdout predictions are used to create accuracy, per-class metrics, a confusion matrix, and a list of holdout files.
+6. The trained classifier and normalized training embeddings are written to models/player_model.joblib. Metrics are written to reports/evaluation.json.
+
+The pHash grouping reduces some duplicate leakage, but it cannot guarantee that every related source image is separated. The data and holdout set are small and curated.
+
+## Prepare and run
+
+Use Python 3.11 to 3.13. Clone or download this repository, then open Terminal in the project directory.
+
+### 1. Create the Python environment
 
     python3 -m venv .venv
     source .venv/bin/activate
     python -m pip install --upgrade pip
     python -m pip install -r requirements.txt
-    python -m streamlit run app.py
 
-Open the local address shown in Terminal, usually http://localhost:8501. If that port is busy, run:
+### 2. Prepare the model and player data
 
-    python -m streamlit run app.py --server.port 8502
+The public repository includes the YuNet and SFace model files. Player photos and the trained player classifier are generated locally and are not included in the repository.
 
-## Prepare a GitHub source checkout
-
-The public repository includes the YuNet and SFace model files, but not the Kaggle player photos or trained player classifier. Download and prepare the player data first:
-
-1. Download the [Indian Cricketers Dataset from Kaggle](https://www.kaggle.com/datasets/aviratgupta/indian-cricketers-dataset) and note the ZIP file path.
-2. Create and activate the virtual environment, then install the requirements using the commands above.
-3. From this project folder, extract the selected images, train the classifier and create the demo collage. The model download command checks that both OpenCV models are present:
+Download the [Indian Cricketers Dataset from Kaggle](https://www.kaggle.com/datasets/aviratgupta/indian-cricketers-dataset) and save its ZIP file. Then run the following from the project directory. Replace the sample path with the actual location of your ZIP file.
 
     python tools/download_models.py
     python tools/extract_subset.py "/path/to/indian-cricketers-dataset.zip"
     python train.py
     python tools/make_demo.py
+
+The extraction script expects the archive folders and names from the linked dataset. It creates data/players. Training creates models/player_model.joblib and reports/evaluation.json. The demo script creates examples/team_demo.png.
+
+### 3. Start the dashboard
+
     python -m streamlit run app.py
 
-Replace the ZIP path with the location of your downloaded archive. Downloads require internet access and disk space. The generated model and player assets must be present locally before the app can run.
+Open the local URL printed in Terminal, usually http://localhost:8501. If the port is already in use, choose another port:
 
-## Try the dashboard
+    python -m streamlit run app.py --server.port 8502
 
-1. Choose **Player identification** and upload a JPG, PNG or WebP with one clear face. Select **Identify player**.
-2. Choose **Team photo scan** to upload a group photo or use the demo collage.
-3. Review the numbered faces, suggested players and similarity values. Download the annotated image if useful.
-4. Open **Player library** to browse sample photos or **Model report** to view evaluation details.
+On a later session, activate the existing environment again with `source .venv/bin/activate`, then run the Streamlit command.
 
-## Training data and evaluation
+## Use the dashboard
 
-The image subset is based on the [Indian Cricketers Dataset](https://www.kaggle.com/datasets/aviratgupta/indian-cricketers-dataset) by Avirat Gupta. The project documentation lists the source dataset as CC0. Check its terms and image rights before redistributing photos.
+1. Choose **Player identification** from the sidebar.
+2. Upload a clear, front-facing photo with one face, or choose a held-out sample.
+3. Select **Identify player** and review the aligned face, top three model scores, and nearest reference similarity.
+4. For a group photo, choose **Team photo scan**, upload an image or choose **Demo collage**, and select **Scan team photo**.
+5. Match the numbered boxes on the annotated image with the face-by-face cards. Download the PNG if needed.
+6. Browse **Player library** or **Model report** from the sidebar for the sample images and evaluation summary.
 
-The local sample uses 245 source images across ten players. Training skips images without exactly one detected face and exact duplicates. The training script groups visually similar images using perceptual hashes before its holdout split. This reduces some duplicate leakage, but cannot rule it out.
+## Training and evaluation
 
-Training generates the evaluation report at reports/evaluation.json. The current local run reports 100% accuracy on 58 holdout images from the known players. This small, curated result does not measure performance on new photos or people outside the ten classes. Similar source images can inflate the result, and the similarity threshold is a heuristic. An unfamiliar face may still be assigned a known player's name.
+The current local dataset subset contains 245 source images for ten players. The recorded evaluation has 177 training images and 58 holdout images, with 10 images skipped. The saved holdout report currently shows 100% accuracy on those 58 images.
 
-To retrain after preparing the local models and data:
+This score describes only one small holdout of known classes. It does not establish performance on new cameras, lighting, poses, backgrounds, or people not represented in the ten classes. Similar or repeated photos may make evaluation easier. A high SVM score can still be wrong, and an unfamiliar person may be assigned to a known player.
+
+To retrain after preparing the images and OpenCV models:
 
     python train.py
+
+To run the project tests:
+
     python -m unittest discover -s tests -v
 
-## Technologies
-
-- Python and Streamlit for the application
-- OpenCV YuNet for face detection
-- OpenCV SFace for face alignment and embeddings
-- scikit-learn SVM for player classification
-- Pillow, NumPy and Joblib for image handling and model storage
-
-The pretrained YuNet and SFace ONNX models come from [OpenCV Zoo](https://github.com/opencv/opencv_zoo). Their license files are included under models/vision.
+The test suite uses the trained model, evaluation report, and demo collage, so prepare those assets before running it.
 
 ## Project structure
 
-    app.py                   Streamlit dashboard
-    train.py                 SVM training and holdout evaluation
-    src/faces.py             YuNet detection and SFace feature extraction
-    src/predict.py           Player ranking and team-photo annotation
-    data/players/            Local player image subset
-    models/vision/           YuNet and SFace ONNX models
-    models/player_model.joblib
-    reports/evaluation.json  Saved evaluation results
-    tools/                   Model download and data preparation scripts
-    examples/team_demo.png   Generated four-player demo collage
-    tests/                   Project tests
+    app.py                         Streamlit user interface and page flow
+    train.py                       Embedding extraction, grouped split, SVM training
+    src/faces.py                   YuNet detection and SFace feature extraction
+    src/predict.py                 Ranking, similarity review, team annotation
+    data/players/                  Local player image subset from Kaggle
+    models/vision/                 YuNet and SFace ONNX models and licenses
+    models/player_model.joblib     Generated SVM and training reference embeddings
+    reports/evaluation.json        Generated holdout report
+    tools/download_models.py       Fetch OpenCV model files when absent
+    tools/extract_subset.py        Extract selected player folders from dataset ZIP
+    tools/make_demo.py             Build the four-player demo collage
+    examples/team_demo.png         Generated team scan example
+    tests/test_project.py          Inference and image workflow tests
+    ui/theme.css                   Dashboard visual styling
+    requirements.txt               Python dependencies
+
+## Limitations
+
+- Recognition is limited to the ten trained player classes. The app does not have an unknown-person classifier.
+- Face detection and matching can be affected by image quality, face angle, expression, occlusion, age, lighting, and image compression.
+- SVM model scores and the 0.45 similarity threshold should not be interpreted as proof of identity.
+- The team scanner processes up to 20 faces. When more are detected, it shows the first 20 in left-to-right order.
+- The evaluation is small and contains known players only. Performance on people outside the training classes has not been measured.
+- The included images and model are for an educational demonstration. Confirm permission and applicable image rights before sharing or using photos.
+
+## Data and model credits
+
+The selected player images come from the [Indian Cricketers Dataset](https://www.kaggle.com/datasets/aviratgupta/indian-cricketers-dataset) by Avirat Gupta. The project records the dataset as CC0. Review the dataset page and image rights before redistribution.
+
+The YuNet face detection model and SFace face recognition model come from [OpenCV Zoo](https://github.com/opencv/opencv_zoo). Their license notices are included with the model files in models/vision.
